@@ -1,45 +1,5 @@
-DEFAULT_OLD_FILE <- "/home/grasset/Downloads/testancient/global_catch_firms_level0_harmonized2023_reduced.csv"
-DEFAULT_NEW_FILE <- "/home/grasset/Downloads/newfinal/global_catch_firms_level0_harmonized2024_reduced.csv"
-run_extent_report <- function(
-    old_path,
-    new_path,
-    output_dir = ".",
-    threshold_pct = 10
-) {
-  log_msg("Début rapport")
-  
-  old_data <- read_input_file(old_path) %>%
-    normalise_names() %>%
-    prepare_year()
-  
-  new_data <- read_input_file(new_path) %>%
-    normalise_names() %>%
-    prepare_year()
-  
-  res <- run_all_checks(
-    old_data,
-    new_data,
-    threshold_pct = threshold_pct
-  )
-  
-  dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
-  
-  summary_path <- file.path(output_dir, "extent_summary.csv")
-  details_path <- file.path(output_dir, "extent_details.csv")
-  value_path <- file.path(output_dir, "value_differences.csv")
-  
-  data.table::fwrite(res$summary, summary_path)
-  data.table::fwrite(res$details, details_path)
-  data.table::fwrite(res$value_diffs, value_path)
-  
-  log_msg("Rapport écrit dans : ", normalizePath(output_dir))
-  
-  invisible(list(
-    summary = summary_path,
-    details = details_path,
-    value_differences = value_path
-  ))
-}
+DEFAULT_OLD_FILE <- NULL
+DEFAULT_NEW_FILE <- NULL
 is_explained_by_lower_level <- function(row, lower_rows) {
   if (nrow(lower_rows) == 0) return(FALSE)
   
@@ -306,7 +266,7 @@ check_value_diff <- function(old_data, new_data, dims, level_name, threshold_pct
   
   as_tibble(out)
 }
-get_input_path <- function(file_input, default_path, label) {
+get_input_path <- function(file_input, default_path = NULL, label) {
   if (!is.null(file_input)) {
     return(file_input$datapath)
   }
@@ -315,13 +275,7 @@ get_input_path <- function(file_input, default_path, label) {
     return(default_path)
   }
   
-  stop(
-    paste0(
-      "Aucun fichier fourni pour ", label,
-      " et le fichier par défaut n'existe pas : ",
-      default_path
-    )
-  )
+  validate(need(FALSE, paste0("Veuillez fournir un fichier pour ", label)))
 }
 
 make_problem_sentence <- function(df, dims, status) {
@@ -352,7 +306,7 @@ make_problem_sentence <- function(df, dims, status) {
   } else {
     paste0(
       readable_status, " la combinaison ",
-      apply(df[, dims, drop = FALSE], 1, paste, collapse = " / ")
+      apply(df[, .SD, .SDcols = dims, drop = FALSE], 1, paste, collapse = " / ")
     )
   }
 }
@@ -715,6 +669,7 @@ server <- function(input, output, session) {
     value_diffs
   })
   observe({
+    req(input$old_file, input$new_file)
     data <- datasets()
     
     updateSelectizeInput(
